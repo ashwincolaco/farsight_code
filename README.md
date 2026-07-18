@@ -19,7 +19,7 @@ those, and iterates until every probe returns empty (Algorithm 1).
   (Equation 2). A cost-blind `allocate_round_robin` is provided for comparison.
   Values are written back via `UPDATE` keyed by the **primary key**.
 - **Execution strategies** (`farsight/strategies.py`): Offline, Naive,
-  Pipeline, and Farsight, all counted against the same oracle. The LOTUS and
+  OperatorPipeline, and Farsight, all counted against the same oracle. The LOTUS and
   Palimpzest baselines are run by the harnesses in the SemBench section below.
 - **Binary-predicate decomposition** (`farsight/binary.py`, Section 4): a binary
   virtual predicate (`compatible(c CPU, m Motherboard)`) is decomposed at
