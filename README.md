@@ -18,16 +18,13 @@ those, and iterates until every probe returns empty (Algorithm 1).
   split `B_i ∝ |probe_i| / cost(f_{A_i})` and largest-remainder rounding
   (Equation 2). A cost-blind `allocate_round_robin` is provided for comparison.
   Values are written back via `UPDATE` keyed by the **primary key**.
-- **Execution strategies** (`farsight/strategies.py`): Offline, Naive,
-  OperatorPipeline, and Farsight, all counted against the same oracle. The LOTUS and
-  Palimpzest baselines are run by the harnesses in the SemBench section below.
 - **Binary-predicate decomposition** (`farsight/binary.py`, Section 4): a binary
   virtual predicate (`compatible(c CPU, m Motherboard)`) is decomposed at
   schema-design time into unary virtual attributes plus a conjunction of
-  relational conditions (supplied as data). The `Decomposed` strategy runs the
-  ordinary unary probe machinery (O(|R|+|S|) calls); the `DirectBinary` baseline
-  calls the binary model once per surviving pair (O(|R|*|S|)). Both return the
-  identical pair set.
+  relational conditions (supplied as data). Decomposition runs the
+  ordinary unary probe machinery (O(|R|+|S|) calls); evaluating the binary
+  predicate directly costs one call per surviving pair (O(|R|*|S|)). Both
+  return the identical pair set.
 - **Warm-cache regime** (`farsight/database.py::seed_cache`): pre-materialize a
   fraction `p` of virtual cells before a query, so the Phase I witness checks
   have materialized witnesses to prune against.
@@ -64,18 +61,14 @@ tests). Below, `python` means `.venv/bin/python`.
 ```
 
 This asserts, for the canonical Crisis-Triage example **and** every workload
-query, on every available backend:
-
-1. Farsight's answer equals the Offline (full-materialization) ground truth;
-2. `enrich(Farsight) <= enrich(Naive) <= enrich(Offline)`.
-
-For the canonical example it pins the exact counts: Farsight **2**, Naive **7**,
-Offline **7**, with identical answers.
+query, on every available backend, that Farsight returns exactly the answer of
+enriching every cell up front while enriching at most as many cells. For the
+canonical example it pins the counts: 2 of 7 cells enriched, identical answer.
 
 ## Reproduce the workload numbers and figures
 
 ```sh
-# 1. per-query workload under all strategies -> results/results.{csv,json}
+# 1. per-query workload comparison -> results/results.{csv,json}
 .venv/bin/python experiments/run.py --n-orders 2000
 
 # 2. the other experiments -> results/*.json
@@ -123,7 +116,7 @@ LOTUS on the same model.
 CUDA_VISIBLE_DEVICES=0 .venv/bin/vllm serve Qwen/Qwen2.5-3B-Instruct \
     --port 8000 --max-model-len 4096 --gpu-memory-utilization 0.85
 
-# 1. Farsight vs Offline vs Naive on real data + real model (asserts exactness)
+# 1. Farsight on real data + real model (asserts exactness vs full enrichment)
 .venv/bin/python experiments/real_data.py --n-reviews 1500   # -> results/real_results.json
 
 # 2. real LOTUS head-to-head on the same data/model (real LM-call counts)
@@ -133,7 +126,7 @@ CUDA_VISIBLE_DEVICES=0 .venv/bin/vllm serve Qwen/Qwen2.5-3B-Instruct \
 .venv/bin/python experiments/figure_real.py
 ```
 
-`real_data.py` asserts Farsight's answer equals the Offline (materialize-all)
+`real_data.py` asserts Farsight's answer equals the enrich-everything
 answer per query at temperature 0, and reports per-query model-call counts and
 the measured per-call latency / wall-clock. `lotus_baseline.py` expresses the
 selection and join queries as LOTUS `sem_filter` over the same data and counts
@@ -168,8 +161,7 @@ python3 -m venv .venv-pz    && .venv-pz/bin/pip install palimpzest
 
 - `experiments/sembench_medical.py`, `sembench_ecomm.py`, `sembench_movie.py`,
   `sembench_animals.py`, `sembench_medical_full.py`, `sembench_ecomm_binary.py`:
-  Farsight/Naive/pipeline counts per scenario query, answers asserted against
-  the gold SQL.
+  per-scenario query counts, answers asserted against the gold SQL.
 - `experiments/sembench_lotus.py`: real LOTUS runs per scenario (`--scenario`).
 - `experiments/palimpzest_baseline.py`, `sembench_pz_extra.py`: real Palimpzest
   runs against the counting stub.
@@ -203,7 +195,7 @@ farsight/        core package (schema, synthesis, loop, allocation, baselines)
   schema.py        explicit query/relation/virtual-attribute + binary-predicate
   sqlsynth.py      probe-query synthesis (Phase I, lifting, Phase II closure)
   allocate.py      greedy (Eq. 2) and round-robin budget allocation
-  strategies.py    Offline / Naive / OperatorPipeline / Farsight execution
+  strategies.py    the probe-and-prune execution loop and reference baselines
   binary.py        Section 4: binary-predicate decomposition + baselines
   engine.py        DuckDB | sqlite3 wrapper
   database.py      table create / load / fetch / UPDATE write-back / seed_cache
