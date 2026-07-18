@@ -103,8 +103,15 @@ def fig_sembench():
     hl = dict(zip(labels, handles))
     ax.legend([hl[t] for t in order if t in hl], [t for t in order if t in hl],
               frameon=False, fontsize=7.5, ncol=2, loc="upper center",
-              bbox_to_anchor=(0.5, 1.10))
+              bbox_to_anchor=(0.5, 1.30))
     ax.set_xscale("log")
+    # Same served model for every system (43.9 ms mean per call, measured over
+    # 1,500 timed calls), so sequential wall-clock is an exact rescale of cells.
+    sec = ax.secondary_xaxis(
+        "top", functions=(lambda c: c * 0.0439 / 60.0,
+                          lambda m: m * 60.0 / 0.0439))
+    sec.set_xlabel("Sequential minutes at 43.9 ms/call", fontsize=7.5)
+    sec.tick_params(labelsize=6.5)
     ax.set_yticks(yticks)
     ax.set_yticklabels(ylabels, fontsize=9, rotation=90, va="center")
     ax.invert_yaxis()
