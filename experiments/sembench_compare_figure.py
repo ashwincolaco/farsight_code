@@ -107,7 +107,7 @@ def fig_sembench():
                 alt = farsight_alt[name]
                 ax.errorbar(bars[t], y, xerr=[[bars[t] - alt], [0]],
                             fmt="none", ecolor="#7a2f14", capsize=3, lw=1.1)
-            ax.bar_label(b, labels=[_t(bars[t])], padding=14 if (t == "Farsight" and name == "medical") else 2, fontsize=6.5)
+            ax.bar_label(b, labels=[f"{bars[t]:,}, {_t(bars[t])}"], padding=14 if (t == "Farsight" and name == "medical") else 2, fontsize=6.5)
         yticks.append(centre)
         ylabels.append(name)
         ypos += 1
@@ -121,7 +121,7 @@ def fig_sembench():
     ax.set_yticklabels(ylabels, fontsize=9, rotation=90, va="center")
     ax.invert_yaxis()
     ax.set_xlabel("Cells enriched")
-    ax.margins(x=0.3)
+    ax.margins(x=0.42)
     fig.tight_layout()
     out = os.path.join(FIG_DIR, "fig_exp_sembench.pdf")
     fig.savefig(out, bbox_inches="tight")
