@@ -18,12 +18,9 @@ those, and iterates until every probe returns empty (Algorithm 1).
   split `B_i ∝ |probe_i| / cost(f_{A_i})` and largest-remainder rounding
   (Equation 2). A cost-blind `allocate_round_robin` is provided for comparison.
   Values are written back via `UPDATE` keyed by the **primary key**.
-- **System baselines and reference strategies**: the real LOTUS and Palimpzest
-  runtimes are run by the baseline harnesses (see the SemBench section below).
-  Alongside them, four reference strategies run against the same oracle so
-  counts are directly comparable: Offline, Naive On-the-Fly, OperatorPipeline
-  (pushdown-only per-row filter execution, the paper's declared pipeline
-  reference), and Farsight.
+- **Execution strategies** (`farsight/strategies.py`): Offline, Naive,
+  Pipeline, and Farsight, all counted against the same oracle. The LOTUS and
+  Palimpzest baselines are run by the harnesses in the SemBench section below.
 - **Binary-predicate decomposition** (`farsight/binary.py`, Section 4): a binary
   virtual predicate (`compatible(c CPU, m Motherboard)`) is decomposed at
   schema-design time into unary virtual attributes plus a conjunction of
@@ -78,7 +75,7 @@ Offline **7**, with identical answers.
 ## Reproduce the workload numbers and figures
 
 ```sh
-# 1. per-query workload under all four strategies -> results/results.{csv,json}
+# 1. per-query workload under all strategies -> results/results.{csv,json}
 .venv/bin/python experiments/run.py --n-orders 2000
 
 # 2. the other experiments -> results/*.json
@@ -96,16 +93,16 @@ Offline **7**, with identical answers.
 .venv/bin/python experiments/reuse_figure.py
 ```
 
-Figures are written to `figures_out/`. Cost is reported as ENRICHMENT CALL
-COUNTS only; no token or dollar figures are produced. `run.py --call-latency S`
+Figures are written to `figures_out/`. Cost is reported as cells enriched
+(one predicate evaluated on one row); no token or dollar figures are produced. `run.py --call-latency S`
 adds a simulated per-call sleep of `S` seconds (label it as simulated; default 0
 for pure counting).
 
 ## Real-data, real-model evaluation (no mocks, no API keys)
 
-The synthetic experiments above use a deterministic mock enrichment. The
-real-data evaluation replaces that with a REAL LLM serving a REAL public dataset,
-and runs a head-to-head against the REAL LOTUS system on the same model.
+The experiments above run against a deterministic oracle. The real-data
+evaluation serves an LLM over a public dataset and runs a head-to-head against
+LOTUS on the same model.
 
 - **Model**: `Qwen/Qwen2.5-3B-Instruct` (ungated, no HF token) served locally by
   **vLLM** with an OpenAI-compatible endpoint at `http://localhost:8000/v1`, at
@@ -118,7 +115,7 @@ and runs a head-to-head against the REAL LOTUS system on the same model.
   on `product_id`. `is_complaint` is the virtual attribute the model computes from
   `body_text` (a yes/no "does this review describe a defect/failure/complaint?").
 - **Backend** (`farsight/llm_enrichment.py`): `LLMEnrichment` prompts the served
-  model, parses yes/no to 0.0/1.0, and CACHES by `(attr, review_id)` so a cell is
+  model, parses yes/no to 0.0/1.0, and caches by `(attr, review_id)` so a cell is
   computed at most once; one distinct model call is the cost unit.
 
 ```sh
@@ -210,7 +207,7 @@ farsight/        core package (schema, synthesis, loop, allocation, baselines)
   binary.py        Section 4: binary-predicate decomposition + baselines
   engine.py        DuckDB | sqlite3 wrapper
   database.py      table create / load / fetch / UPDATE write-back / seed_cache
-  enrichment.py    deterministic counted enrichment mocks
+  enrichment.py    counted deterministic oracle
   llm_enrichment.py  served-LLM enrichment backend (OpenAI-compatible endpoint)
   canonical.py     the Crisis-Triage example
 experiments/     dataset gen, run harnesses, baselines, figure gen
