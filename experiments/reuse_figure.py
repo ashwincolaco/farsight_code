@@ -60,7 +60,7 @@ def fig_reuse():
         ax.set_xticklabels(labels, fontsize=9)
         ax.set_xlabel(name, fontsize=9)
         ax.margins(y=0.18)
-    axs[0].set_ylabel("Enrichment calls")
+    axs[0].set_ylabel("Cells enriched")
 
     fig.tight_layout()
     out = os.path.join(FIG_DIR, "fig_exp_reuse.pdf")

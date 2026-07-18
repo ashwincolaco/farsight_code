@@ -117,8 +117,8 @@ def fig_enrichment():
 
     ax.set_xticks(x)
     ax.set_xticklabels(labels)
-    ax.set_ylabel("Enrichment calls")
-    ax.set_title(f"Enrichment calls per query  (backend: {backend})",
+    ax.set_ylabel("Cells enriched")
+    ax.set_title(f"Cells enriched per query  (backend: {backend})",
                  fontsize=11, pad=52)
     ax.legend(frameon=False, ncol=2, loc="lower center",
               bbox_to_anchor=(0.5, 1.005), fontsize=9, columnspacing=1.5,
@@ -179,7 +179,7 @@ def fig_scaling():
             label="Farsight", linewidth=2)
 
     ax.set_xlabel("Join real-predicate selectivity  (fraction of products kept)")
-    ax.set_ylabel("Enrichment calls")
+    ax.set_ylabel("Cells enriched")
     ax.set_title(f"Join-selectivity scaling  (dataset: {dataset}, "
                  f"backend: {backend})", fontsize=10.5, pad=10)
     ax.legend(frameon=False, fontsize=9, loc="upper left")
@@ -242,7 +242,7 @@ def fig_static_dynamic():
 
     ax.set_xticks(x)
     ax.set_xticklabels(labels, fontsize=9)
-    ax.set_ylabel("Enrichment calls")
+    ax.set_ylabel("Cells enriched")
     ax.legend(frameon=False, fontsize=9, loc="upper right")
     ax.margins(y=0.16)
     fig.tight_layout()

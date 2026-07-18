@@ -1,6 +1,6 @@
 """Per-dataset, per-system comparison on SemBench (fig_exp_sembench.pdf).
 
-One group per SemBench scenario, one bar per system, x = enrichment calls
+One group per SemBench scenario, one bar per system, x = cells enriched
 (log scale). Reads the results JSONs under results/; every bar is a measured
 run, and a system appears only where its head-to-head query was run.
 """
@@ -62,7 +62,9 @@ def fig_sembench():
                       "Palimpzest": pzx["animals_q7"]["measured_calls_total"],
                       "Farsight": hq["calls"]["farsight"]}),
         ("e-commerce", {"Naive": q13["calls"]["naive"],
-                        "LOTUS": lot["ecomm"]["lotus_calls"],
+                        # fused dialect: one request per product carries all 8
+                        # conjuncts, so cells = 8 per request
+                        "LOTUS": 8 * lot["ecomm"]["lotus_calls"],
                         "Palimpzest": 6509,
                         "Farsight": q13["calls"]["farsight"]}),
         ("medical", {"Naive": med["naive"],
@@ -106,7 +108,7 @@ def fig_sembench():
     ax.set_yticks(yticks)
     ax.set_yticklabels(ylabels, fontsize=9, rotation=90, va="center")
     ax.invert_yaxis()
-    ax.set_xlabel("Enrichment calls")
+    ax.set_xlabel("Cells enriched")
     ax.margins(x=0.3)
     fig.tight_layout()
     out = os.path.join(FIG_DIR, "fig_exp_sembench.pdf")
