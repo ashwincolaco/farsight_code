@@ -18,12 +18,12 @@ those, and iterates until every probe returns empty (Algorithm 1).
   split `B_i ∝ |probe_i| / cost(f_{A_i})` and largest-remainder rounding
   (Equation 2). A cost-blind `allocate_round_robin` is provided for comparison.
   Values are written back via `UPDATE` keyed by the **primary key**.
-- **Four strategies**: Offline imputation, Naive On-the-Fly, OperatorPipeline,
-  and Farsight. `OperatorPipeline` is an in-harness MODEL of a LOTUS-style
-  semantic-operator execution (per-row `sem_filter` model calls, no structural
-  pruning across joins); it is NOT the real LOTUS runtime, but reuses the same
-  mock enrichment so call counts are directly comparable. The real LOTUS and
-  Palimpzest systems are run separately (see the baselines section).
+- **System baselines and reference strategies**: the real LOTUS and Palimpzest
+  runtimes are run by the baseline harnesses (see the SemBench section below).
+  Alongside them, four reference strategies run against the same oracle so
+  counts are directly comparable: Offline, Naive On-the-Fly, OperatorPipeline
+  (pushdown-only per-row filter execution, the paper's declared pipeline
+  reference), and Farsight.
 - **Binary-predicate decomposition** (`farsight/binary.py`, Section 4): a binary
   virtual predicate (`compatible(c CPU, m Motherboard)`) is decomposed at
   schema-design time into unary virtual attributes plus a conjunction of
@@ -75,7 +75,7 @@ query, on every available backend:
 For the canonical example it pins the exact counts: Farsight **2**, Naive **7**,
 Offline **7**, with identical answers.
 
-## Reproduce the synthetic evaluation numbers and figures
+## Reproduce the workload numbers and figures
 
 ```sh
 # 1. per-query workload under all four strategies -> results/results.{csv,json}
@@ -146,7 +146,7 @@ Install note: vLLM must be paired with a torch built for the host CUDA driver.
 On a CUDA-12.6 driver, `pip install vllm==0.8.5` (torch 2.6.0+cu124) works; the
 newest vLLM ships a cu13 torch that needs a newer driver. `lotus-ai`, `datasets`,
 and `openai` install alongside. These are only needed for the real-data and
-baseline runs; the synthetic exactness gate and figures do not depend on them.
+baseline runs; the exactness gate and figures do not depend on them.
 
 ## SemBench scenarios and system baselines
 
