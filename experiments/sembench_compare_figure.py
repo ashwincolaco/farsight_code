@@ -43,6 +43,16 @@ def _load(name):
         return json.load(f)
 
 
+def _t(cells):
+    """Sequential time at the measured 43.9 ms mean per call."""
+    sec = cells * 0.0439
+    if sec < 60:
+        return f"{sec:.0f} s"
+    if sec < 600:
+        return f"{sec/60:.1f} min"
+    return f"{sec/60:.0f} min"
+
+
 def fig_sembench():
     med = _load("sembench_medical_results.json")
     ec = _load("sembench_ecomm_results.json")
@@ -50,11 +60,13 @@ def fig_sembench():
     q13 = next(q for q in ec["queries"] if q.get("qid") == "Q13")
     hq = an["queries"]["Q7"]
     pzx = _load("sembench_pz_extra.json")["queries"]
+    mov = _load("sembench_movie_results.json")
     lot = {q["scenario"]: q for q in _load("sembench_lotus_results.json")["queries"]
            if q.get("type") == "measured"}
     # Head-to-head query per scenario; every bar a measured run.
     datasets = [
-        ("movie", {"LOTUS": lot["movie"]["lotus_calls"],
+        ("movie", {"Naive": mov["queries"]["Q6"]["calls"]["pipeline_semjoin_pairs"],
+                   "LOTUS": lot["movie"]["lotus_calls"],
                    "Palimpzest": pzx["movie_semjoin"]["measured"]["stub_requests"],
                    "Farsight": 256}),
         ("wildlife", {"Naive": hq["calls"]["naive"],
@@ -95,7 +107,7 @@ def fig_sembench():
                 alt = farsight_alt[name]
                 ax.errorbar(bars[t], y, xerr=[[bars[t] - alt], [0]],
                             fmt="none", ecolor="#7a2f14", capsize=3, lw=1.1)
-            ax.bar_label(b, labels=[f"{bars[t]:,}"], padding=14 if (t == "Farsight" and name == "medical") else 2, fontsize=6.5)
+            ax.bar_label(b, labels=[_t(bars[t])], padding=14 if (t == "Farsight" and name == "medical") else 2, fontsize=6.5)
         yticks.append(centre)
         ylabels.append(name)
         ypos += 1
@@ -103,15 +115,8 @@ def fig_sembench():
     hl = dict(zip(labels, handles))
     ax.legend([hl[t] for t in order if t in hl], [t for t in order if t in hl],
               frameon=False, fontsize=7.5, ncol=2, loc="upper center",
-              bbox_to_anchor=(0.5, 1.30))
+              bbox_to_anchor=(0.5, 1.10))
     ax.set_xscale("log")
-    # Same served model for every system (43.9 ms mean per call, measured over
-    # 1,500 timed calls), so sequential wall-clock is an exact rescale of cells.
-    sec = ax.secondary_xaxis(
-        "top", functions=(lambda c: c * 0.0439 / 60.0,
-                          lambda m: m * 60.0 / 0.0439))
-    sec.set_xlabel("Sequential minutes at 43.9 ms/call", fontsize=7.5)
-    sec.tick_params(labelsize=6.5)
     ax.set_yticks(yticks)
     ax.set_yticklabels(ylabels, fontsize=9, rotation=90, va="center")
     ax.invert_yaxis()
