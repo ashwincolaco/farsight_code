@@ -86,10 +86,7 @@ canonical example it pins the counts: 2 of 7 cells enriched, identical answer.
 .venv/bin/python experiments/reuse_figure.py
 ```
 
-Figures are written to `figures_out/`. Cost is reported as cells enriched
-(one predicate evaluated on one row); no token or dollar figures are produced. `run.py --call-latency S`
-adds a simulated per-call sleep of `S` seconds (label it as simulated; default 0
-for pure counting).
+Figures are written to `figures_out/`.
 
 ## Real-data, real-model evaluation (no mocks, no API keys)
 
