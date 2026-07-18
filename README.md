@@ -4,7 +4,7 @@ The implementation backing the experimental evaluation of the Farsight paper.
 Farsight is middleware over an unmodified SQL engine that, for each virtual
 attribute a query references, synthesizes a plain-SQL **probe query** returning
 exactly the NULL cells whose value can affect the query's result, enriches only
-those, and iterates until every probe returns empty (Algorithm 1).
+those, and iterates until every probe returns empty (Algorithm 3 in the paper).
 
 ## What is implemented
 
@@ -16,7 +16,7 @@ those, and iterates until every probe returns empty (Algorithm 1).
 - **Iterative loop + greedy budget allocation** (`farsight/strategies.py`,
   `farsight/allocate.py`): the probe-and-prune loop, with per-iteration budget
   split `B_i ∝ |probe_i| / cost(f_{A_i})` and largest-remainder rounding
-  (Equation 2). A cost-blind `allocate_round_robin` is provided for comparison.
+  (Equation 1 in the paper). A cost-blind `allocate_round_robin` is provided for comparison.
   Values are written back via `UPDATE` keyed by the **primary key**.
 - **Binary-predicate decomposition** (`farsight/binary.py`, Section 4): a binary
   virtual predicate (`compatible(c CPU, m Motherboard)`) is decomposed at
@@ -29,8 +29,8 @@ those, and iterates until every probe returns empty (Algorithm 1).
   fraction `p` of virtual cells before a query, so the Phase I witness checks
   have materialized witnesses to prune against.
 - **Engine abstraction** (`farsight/engine.py`): DuckDB primary, stdlib
-  `sqlite3` fallback. The same probe queries / UPDATEs / final query run unchanged
-  against either, reinforcing the paper's engine-independence claim.
+  `sqlite3` fallback. The same probe queries, UPDATEs, and final query run unchanged
+  against either.
 
 ## Backend / parser
 
@@ -50,11 +50,9 @@ python3 -m venv .venv
 .venv/bin/pip install duckdb sqlglot matplotlib pandas pytest
 ```
 
-If `pip` has no network, the prototype still runs on the system Python via the
-sqlite3 fallback (you need `matplotlib`/`pandas`/`pytest` for the figures and
-tests). Below, `python` means `.venv/bin/python`.
+Below, `python` means `.venv/bin/python`.
 
-## Run the tests (exactness gate)
+## Run the tests
 
 ```sh
 .venv/bin/python -m pytest
@@ -88,18 +86,17 @@ canonical example it pins the counts: 2 of 7 cells enriched, identical answer.
 
 Figures are written to `figures_out/`.
 
-## Real-data, real-model evaluation (no mocks, no API keys)
+## Real-data evaluation with a served LLM
 
 The experiments above run against a deterministic oracle. The real-data
 evaluation serves an LLM over a public dataset and runs a head-to-head against
 LOTUS on the same model.
 
-- **Model**: `Qwen/Qwen2.5-3B-Instruct` (ungated, no HF token) served locally by
-  **vLLM** with an OpenAI-compatible endpoint at `http://localhost:8000/v1`, at
-  **temperature 0** (greedy, deterministic). Both Farsight's enrichment and LOTUS
-  point at this same endpoint.
-- **Dataset**: `McAuley-Lab/Amazon-Reviews-2023`, category `Magazine_Subscriptions`
-  (ungated). Built into two related relations
+- **Model**: `Qwen/Qwen2.5-3B-Instruct` served locally by vLLM with an
+  OpenAI-compatible endpoint at `http://localhost:8000/v1`, at temperature 0.
+  Both Farsight's enrichment and LOTUS point at this same endpoint.
+- **Dataset**: `McAuley-Lab/Amazon-Reviews-2023`, category `Magazine_Subscriptions`,
+  built into two related relations
   `REVIEWS(review_id, product_id, rating_real, body_text, is_complaint*)` and
   `PRODUCTS(product_id, category_real, avg_rating_real, num_ratings_real)` joined
   on `product_id`. `is_complaint` is the virtual attribute the model computes from
@@ -109,14 +106,14 @@ LOTUS on the same model.
   computed at most once; one distinct model call is the cost unit.
 
 ```sh
-# 0. serve the model (separate terminal; needs a CUDA-12 torch — see Install note)
+# 0. serve the model (separate terminal; CUDA-12 torch, see the install note below)
 CUDA_VISIBLE_DEVICES=0 .venv/bin/vllm serve Qwen/Qwen2.5-3B-Instruct \
     --port 8000 --max-model-len 4096 --gpu-memory-utilization 0.85
 
-# 1. Farsight on real data + real model (asserts exactness vs full enrichment)
+# 1. Farsight on the Amazon reviews; asserts the answer matches full enrichment
 .venv/bin/python experiments/real_data.py --n-reviews 1500   # -> results/real_results.json
 
-# 2. real LOTUS head-to-head on the same data/model (real LM-call counts)
+# 2. LOTUS head-to-head on the same data and model
 .venv/bin/python experiments/lotus_baseline.py --n-reviews 1500  # -> results/lotus_results.json
 
 # 3. the real-data figure
@@ -127,13 +124,13 @@ CUDA_VISIBLE_DEVICES=0 .venv/bin/vllm serve Qwen/Qwen2.5-3B-Instruct \
 answer per query at temperature 0, and reports per-query model-call counts and
 the measured per-call latency / wall-clock. `lotus_baseline.py` expresses the
 selection and join queries as LOTUS `sem_filter` over the same data and counts
-the real number of prompts LOTUS sends (by wrapping `LM._process_uncached_messages`).
+the prompts LOTUS sends, instrumented at its model client.
 
 Install note: vLLM must be paired with a torch built for the host CUDA driver.
 On a CUDA-12.6 driver, `pip install vllm==0.8.5` (torch 2.6.0+cu124) works; the
 newest vLLM ships a cu13 torch that needs a newer driver. `lotus-ai`, `datasets`,
 and `openai` install alongside. These are only needed for the real-data and
-baseline runs; the exactness gate and figures do not depend on them.
+baseline runs; the tests and figures do not depend on them.
 
 ## SemBench scenarios and system baselines
 
@@ -146,10 +143,10 @@ git clone https://github.com/SemBench/SemBench ../sembench
 
 Each harness reads a scenario's data and gold labels from
 `../sembench/files/<scenario>/` and writes `results/sembench_*_results.json`.
-The system baselines run the **real** LOTUS (`lotus-ai`) and **real** Palimpzest
-runtimes against a deterministic gold-label oracle exposed through an embedded
-OpenAI-compatible stub server (one request per prompt, counted); install each
-baseline into its own venv, as their dependency pins conflict:
+The system baselines run the LOTUS (`lotus-ai`) and Palimpzest runtimes against
+an embedded OpenAI-compatible server that answers from the scenario's gold
+labels and counts requests; install each baseline into its own venv, as their
+dependency pins conflict:
 
 ```sh
 python3 -m venv .venv-lotus && .venv-lotus/bin/pip install lotus-ai
@@ -159,9 +156,9 @@ python3 -m venv .venv-pz    && .venv-pz/bin/pip install palimpzest
 - `experiments/sembench_medical.py`, `sembench_ecomm.py`, `sembench_movie.py`,
   `sembench_animals.py`, `sembench_medical_full.py`, `sembench_ecomm_binary.py`:
   per-scenario query counts, answers asserted against the gold SQL.
-- `experiments/sembench_lotus.py`: real LOTUS runs per scenario (`--scenario`).
-- `experiments/palimpzest_baseline.py`, `sembench_pz_extra.py`: real Palimpzest
-  runs against the counting stub.
+- `experiments/sembench_lotus.py`: LOTUS runs per scenario (`--scenario`).
+- `experiments/palimpzest_baseline.py`, `sembench_pz_extra.py`: Palimpzest runs
+  against the same oracle server.
 - `experiments/sembench_compare_figure.py`: the per-scenario, per-system
   comparison figure (reads the results JSONs the above write).
 
@@ -171,7 +168,7 @@ https://github.com/purduedb/iPDB and set `IPDB_BIN` / `IPDB_DB` (defaults expect
 the build at `../ipdb_build/`); the benchmark CSVs are fetched by
 `ipdb_semanticmovies.py`.
 
-## Datasets (linked, not shipped)
+## Datasets
 
 | Dataset | Source | Used by |
 | --- | --- | --- |
@@ -191,17 +188,17 @@ the build at `../ipdb_build/`); the benchmark CSVs are fetched by
 farsight/        core package (schema, synthesis, loop, allocation, baselines)
   schema.py        explicit query/relation/virtual-attribute + binary-predicate
   sqlsynth.py      probe-query synthesis (Phase I, lifting, Phase II closure)
-  allocate.py      greedy (Eq. 2) and round-robin budget allocation
+  allocate.py      greedy (Eq. 1) and round-robin budget allocation
   strategies.py    the probe-and-prune execution loop and reference baselines
   binary.py        Section 4: binary-predicate decomposition + baselines
   engine.py        DuckDB | sqlite3 wrapper
   database.py      table create / load / fetch / UPDATE write-back / seed_cache
-  enrichment.py    counted deterministic oracle
+  enrichment.py    deterministic oracle with call counting
   llm_enrichment.py  served-LLM enrichment backend (OpenAI-compatible endpoint)
   canonical.py     the Crisis-Triage example
 experiments/     dataset gen, run harnesses, baselines, figure gen
-tests/           pytest exactness gate + unit tests
-data/            datasets land here (linked above; not shipped)
-results/         generated CSV/JSON (not shipped; regenerated by the harnesses)
+tests/           pytest suite
+data/            datasets download here (see the table above)
+results/         generated CSV/JSON
 figures_out/     generated figures
 ```
