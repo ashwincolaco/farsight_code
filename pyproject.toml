@@ -1,0 +1,26 @@
+[project]
+name = "farsight"
+version = "0.1.0"
+description = "Necessity-filter middleware over an unmodified SQL engine (Farsight)."
+requires-python = ">=3.10"
+dependencies = [
+    "duckdb",
+    "sqlglot",
+    "matplotlib",
+    "pandas",
+]
+
+[project.optional-dependencies]
+test = ["pytest"]
+# Real-data, real-model evaluation only (experiments/real_data.py,
+# experiments/lotus_baseline.py). Pin a vLLM whose torch matches the host CUDA
+# driver: on CUDA 12.6, vllm==0.8.5 ships torch 2.6.0+cu124. Not needed for the
+# synthetic exactness gate or figures.
+realdata = ["vllm==0.8.5", "datasets", "lotus-ai", "openai"]
+
+[tool.setuptools]
+packages = ["farsight"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
