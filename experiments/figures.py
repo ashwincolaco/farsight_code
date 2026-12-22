@@ -90,7 +90,9 @@ def _save(fig, name):
 # --------------------------------------------------------------------------- #
 
 def fig_enrichment():
-    data = _load("results.json")
+    # prefer the run under results/paper/, when present
+    rev = os.path.join("paper", "results.json")
+    data = _load(rev if os.path.exists(os.path.join(RESULTS, rev)) else "results.json")
     backend = data["backend"]
     rows = data["rows"]
     queries = []
@@ -165,7 +167,9 @@ def fig_warmcache():
 # --------------------------------------------------------------------------- #
 
 def fig_scaling():
-    data = _load("scaling.json")
+    # prefer the run under results/paper/, when present
+    rev = os.path.join("paper", "scaling.json")
+    data = _load(rev if os.path.exists(os.path.join(RESULTS, rev)) else "scaling.json")
     backend, dataset = data["backend"], data["dataset"]
     rows = sorted(data["rows"], key=lambda r: r["order_selectivity"])
     sel = [r["order_selectivity"] for r in rows]
@@ -267,7 +271,7 @@ def fig_allocation():
     anytime = data["anytime"]
 
     fig, ax = plt.subplots(figsize=(6.4, 3.8))
-    styles = {"greedy": (FARSIGHT_C, "o", "Greedy (Eq. 2: |nf|/cost)"),
+    styles = {"greedy": (FARSIGHT_C, "o", "Proportional (Eq. 1: |nf|/cost)"),
               "round_robin": (NAIVE_C, "s", "Round-robin (cost-blind)")}
     for label in ("greedy", "round_robin"):
         trace = anytime[label]
@@ -277,8 +281,8 @@ def fig_allocation():
 
     ax.set_xlabel("Cost spent  (sum of calls $\\times$ cost)")
     ax.set_ylabel("Answer rows recovered")
-    ax.set_title("Budget allocation, anytime view (conjunctive query):\n"
-                 "the curves cross; neither dominates, and they tie at convergence",
+    ax.set_title("Budget allocation, anytime view (two-sided join):\n"
+                 "the curves cross; both reach the same answer, at different totals",
                  fontsize=10.5, pad=10)
     ax.legend(frameon=False, fontsize=9, loc="upper left")
     fig.tight_layout()

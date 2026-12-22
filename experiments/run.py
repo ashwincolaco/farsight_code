@@ -79,10 +79,10 @@ def run_all(n_orders: int = 2000, backend: str | None = None,
     return rows, backend_used
 
 
-def write_results(rows, backend_used):
-    os.makedirs(RESULTS_DIR, exist_ok=True)
-    json_path = os.path.join(RESULTS_DIR, "results.json")
-    csv_path = os.path.join(RESULTS_DIR, "results.csv")
+def write_results(rows, backend_used, out_dir=RESULTS_DIR):
+    os.makedirs(out_dir, exist_ok=True)
+    json_path = os.path.join(out_dir, "results.json")
+    csv_path = os.path.join(out_dir, "results.csv")
     with open(json_path, "w") as f:
         json.dump({"backend": backend_used, "rows": rows}, f, indent=2)
     fields = ["query", "strategy", "enrich_calls", "iterations",
@@ -104,12 +104,13 @@ def main():
                     help="simulated per-enrichment-call sleep (seconds)")
     ap.add_argument("--batch-size", type=int, default=64)
     ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument("--out-dir", default=RESULTS_DIR)
     args = ap.parse_args()
 
     rows, backend_used = run_all(
         n_orders=args.n_orders, backend=args.backend,
         call_latency=args.call_latency, batch_size=args.batch_size, seed=args.seed)
-    csv_path, json_path = write_results(rows, backend_used)
+    csv_path, json_path = write_results(rows, backend_used, args.out_dir)
 
     print(f"backend: {backend_used}")
     print(f"{'query':<22}{'strategy':<10}{'calls':>7}{'iters':>7}{'total_s':>10}{'match':>7}")

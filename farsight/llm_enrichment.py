@@ -131,10 +131,14 @@ class LLMEnrichment:
                 return 1.0
             if first.startswith("no"):
                 return 0.0
-            # fallback: substring scan, default 0.0 (sound: 'no complaint')
+            # fallback: substring scan; an unparseable reply is a domain
+            # violation and is rejected at write-back (it aborts the query),
+            # never silently stored as 'no'
             if "yes" in low and "no" not in low:
                 return 1.0
-            return 0.0
+            if "no" in low and "yes" not in low:
+                return 0.0
+            raise ValueError(f"unparseable model reply, outside the declared domain: {out!r}")
 
         def enrich(row: dict) -> float:
             pk = row[pk_column]

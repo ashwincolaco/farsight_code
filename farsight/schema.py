@@ -49,6 +49,12 @@ class VirtualAttribute:
     yet computed, 1 = computed); the value column holds the oracle's output,
     which may itself be a genuine SQL NULL when ``nullable`` is declared. A
     non-nullable oracle returning None fails loudly at write-back.
+
+    ``version`` optionally names the function that produces the cells (its
+    identity, prompt hash, model). When set, ``run_farsight`` compares it with
+    the version recorded for this attribute and resets the column if they
+    differ (``farsight.invalidate.sync_versions``); when None, nothing is
+    recorded or compared.
     """
     name: str
     relation: str
@@ -58,6 +64,7 @@ class VirtualAttribute:
     domain_max: Optional[float] = None
     domain_values: Optional[tuple] = None
     nullable: bool = False
+    version: Optional[str] = None
 
     @property
     def flag(self) -> str:

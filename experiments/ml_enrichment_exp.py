@@ -302,6 +302,7 @@ def main():
     ap.add_argument("--n-train", type=int, default=1000)
     ap.add_argument("--popular-threshold", type=int, default=500)
     ap.add_argument("--no-transformer", action="store_true")
+    ap.add_argument("--out-dir", default=RESULTS_DIR)
     args = ap.parse_args()
 
     groups = []
@@ -311,8 +312,8 @@ def main():
     run_categorical(load_20newsgroups, groups, n_train=8000)
 
     out = {"backend": Engine().backend, "groups": groups, "transformer": transformer}
-    os.makedirs(RESULTS_DIR, exist_ok=True)
-    path = os.path.join(RESULTS_DIR, "ml_results.json")
+    os.makedirs(args.out_dir, exist_ok=True)
+    path = os.path.join(args.out_dir, "ml_results.json")
     with open(path, "w") as f:
         json.dump(out, f, indent=2)
     all_exact = all(g["exact"] for g in groups) and (

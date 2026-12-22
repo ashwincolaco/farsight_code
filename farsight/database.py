@@ -11,8 +11,10 @@ unstable across writes); the write sets the flag.
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from .engine import Engine
-from .schema import Relation, Schema
+from .schema import Relation, Schema, VirtualAttribute
 
 
 def _col_type(backend: str, is_text: bool) -> str:
@@ -40,6 +42,34 @@ def create_schema(engine: Engine, schema: Schema,
             cols.append(f"{v.name} {_col_type(engine.backend, is_text)}")
             cols.append(f"{v.flag} SMALLINT DEFAULT 0")
         engine.execute(f"CREATE TABLE {rel.name} ({', '.join(cols)})")
+
+
+def declare_attribute(engine: Engine, target, attr: VirtualAttribute):
+    """Declare a virtual attribute on an already-populated table, in session.
+
+    The value column and its companion materialization-flag column are added with
+    plain ALTER TABLE ADD COLUMN, exactly the pair ``create_schema`` emits at
+    build time; the flag defaults to 0, so every existing row starts in the
+    not-yet-computed state and the probe's ``COALESCE(flag, 0) = 0`` guard sees
+    the new column as entirely unmaterialized. No data is rewritten and no
+    already-materialized cell of any other attribute is touched.
+
+    ``target`` is the Schema (or the Relation) the attribute belongs to; the
+    return value is the same kind of object with ``attr`` appended to the
+    relation's ``virtual`` tuple, which is what subsequent queries pass to
+    ``run_farsight``. Both are frozen dataclasses, so this is a new object, not a
+    mutation: a query still running against the old schema does not see the new
+    attribute."""
+    rel = target.relation(attr.relation) if isinstance(target, Schema) else target
+    is_text = attr.domain_values is not None
+    engine.execute(f"ALTER TABLE {rel.name} ADD COLUMN {attr.name} "
+                   f"{_col_type(engine.backend, is_text)}")
+    engine.execute(f"ALTER TABLE {rel.name} ADD COLUMN {attr.flag} SMALLINT DEFAULT 0")
+    new_rel = replace(rel, virtual=rel.virtual + (attr,))
+    if isinstance(target, Schema):
+        return Schema(tuple(new_rel if r.name == rel.name else r
+                            for r in target.relations))
+    return new_rel
 
 
 def load_rows(engine: Engine, rel: Relation, rows: list[dict]):
@@ -74,6 +104,28 @@ def write_back(engine: Engine, rel: Relation, attr_name: str, pk_value, value):
     sql = (f"UPDATE {rel.name} SET {attr_name} = {ph}, {attr_name}__m = 1 "
            f"WHERE {rel.primary_key} = {ph} AND COALESCE({attr_name}__m, 0) = 0")
     engine.execute(sql, (value, pk_value))
+
+
+def write_back_many(engine: Engine, rel: Relation, attr_name: str, pairs) -> None:
+    """Batched write-back (Section 6.2): one UPDATE per batch of (pk, value)
+    pairs instead of one per cell. Same semantics as ``write_back``: keyed by
+    primary key, sets the materialization flag, and guarded on the flag still
+    being 0 so the first committed value wins. Written as an UPDATE ... FROM a
+    derived table of the pairs, which runs unchanged on DuckDB and sqlite."""
+    pairs = list(pairs)
+    if not pairs:
+        return
+    ph = engine.placeholder()
+    CHUNK = 400  # keeps the parameter count well under sqlite's default limit
+    for i in range(0, len(pairs), CHUNK):
+        chunk = pairs[i:i + CHUNK]
+        rows_sql = " UNION ALL ".join(f"SELECT {ph} AS pk, {ph} AS val" for _ in chunk)
+        params = tuple(x for pk, v in chunk for x in (pk, v))
+        sql = (f"UPDATE {rel.name} SET {attr_name} = v.val, {attr_name}__m = 1 "
+               f"FROM ({rows_sql}) AS v "
+               f"WHERE {rel.name}.{rel.primary_key} = v.pk "
+               f"AND COALESCE({rel.name}.{attr_name}__m, 0) = 0")
+        engine.execute(sql, params)
 
 
 def null_pks(engine: Engine, rel: Relation, attr_name: str) -> list:

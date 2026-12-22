@@ -54,7 +54,11 @@ def _setup():
 
 
 def main():
-    with open(os.path.join(RESULTS, "ml_results.json")) as f:
+    # prefer the run under results/paper/, when present
+    path = os.path.join(RESULTS, "paper", "ml_results.json")
+    if not os.path.exists(path):
+        path = os.path.join(RESULTS, "ml_results.json")
+    with open(path) as f:
         data = json.load(f)
     lotus_by = {}
     lpath = os.path.join(RESULTS, "ml_lotus_results.json")

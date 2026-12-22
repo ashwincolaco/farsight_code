@@ -43,6 +43,18 @@ def _load(name):
         return json.load(f)
 
 
+def _farsight_cells(part, key, fallback):
+    """Farsight's cells on a head-to-head query as the paper reports them
+    (results/paper/overhead_<part>.json, written by
+    experiments/studies/overhead.py --out-dir results/paper); the
+    base harness's value when that file is absent."""
+    path = os.path.join(RESULTS, "paper", f"overhead_{part}.json")
+    if not os.path.exists(path):
+        return fallback
+    with open(path) as f:
+        return next(q["cells"] for q in json.load(f)["queries"] if q["key"] == key)
+
+
 def _t(cells):
     """Sequential time at the measured 43.9 ms mean per call."""
     sec = cells * 0.0439
@@ -68,22 +80,21 @@ def fig_sembench():
         ("movie", {"Naive": mov["queries"]["Q6"]["calls"]["pipeline_semjoin_pairs"],
                    "LOTUS": lot["movie"]["lotus_calls"],
                    "Palimpzest": pzx["movie_semjoin"]["measured"]["stub_requests"],
-                   "Farsight": 256}),
+                   "Farsight": _farsight_cells("movie", "Q6", 256)}),
         ("wildlife", {"Naive": hq["calls"]["naive"],
                       "LOTUS": lot["animals"]["lotus_calls"],
                       "Palimpzest": pzx["animals_q7"]["measured_calls_total"],
-                      "Farsight": hq["calls"]["farsight"]}),
+                      "Farsight": _farsight_cells("animals", "Q7", hq["calls"]["farsight"])}),
         ("e-commerce", {"Naive": q13["calls"]["naive"],
                         # fused dialect: one request per product carries all 8
                         # conjuncts, so cells = 8 per request
                         "LOTUS": 8 * lot["ecomm"]["lotus_calls"],
                         "Palimpzest": 6509,
-                        "Farsight": q13["calls"]["farsight"]}),
+                        "Farsight": _farsight_cells("ecomm", "Q13", q13["calls"]["farsight"])}),
         ("medical", {"Naive": med["naive"],
                      "Palimpzest": med["allocation_followup"]["palimpzest_measured"],
-                     "Farsight": med["farsight"]}),
+                     "Farsight": _farsight_cells("medical", "medical_Q5", med["farsight"])}),
     ]
-    farsight_alt = {"medical": med["allocation_followup"]["selective_first"]["calls"]}
 
     order = ["Naive", "LOTUS", "Palimpzest", "Farsight"]
     colors = {"Naive": NAIVE_C, "LOTUS": LOTUS_C,
@@ -103,11 +114,7 @@ def fig_sembench():
             lbl = t if t not in seen_labels else None
             seen_labels.add(t)
             b = ax.barh(y, bars[t], h * 0.9, color=colors[t], label=lbl)
-            if t == "Farsight" and farsight_alt.get(name):
-                alt = farsight_alt[name]
-                ax.errorbar(bars[t], y, xerr=[[bars[t] - alt], [0]],
-                            fmt="none", ecolor="#7a2f14", capsize=3, lw=1.1)
-            ax.bar_label(b, labels=[f"{bars[t]:,}, {_t(bars[t])}"], padding=14 if (t == "Farsight" and name == "medical") else 2, fontsize=6.5)
+            ax.bar_label(b, labels=[f"{bars[t]:,}, {_t(bars[t])}"], padding=2, fontsize=6.5)
         yticks.append(centre)
         ylabels.append(name)
         ypos += 1
