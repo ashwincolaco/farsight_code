@@ -6,6 +6,8 @@ attribute a query references, synthesizes a plain-SQL **probe query** returning
 exactly the NULL cells whose value can affect the query's result, enriches only
 those, and iterates until every probe returns empty (Algorithm 2 in the paper).
 
+Project page and paper: https://ashwincolaco.github.io/farsight/
+
 ## What is implemented
 
 - **Probe-query synthesis** (`farsight/sqlsynth.py`): Phase I leaf-local witness
@@ -250,3 +252,26 @@ data/            datasets download here (see the table above)
 results/         generated CSV/JSON
 figures_out/     generated figures
 ```
+
+## Citation
+
+```bibtex
+@article{colaco2027farsight,
+  author    = {Colaco, Ashwin Gerard and Pandey, Sarvesh and
+               Chakraborty, Vishal and Mehrotra, Sharad},
+  title     = {Farsight: A Database-Native Framework for
+               {LLM}-Backed Query Processing},
+  journal   = {Proceedings of the ACM on Management of Data},
+  volume    = {5},
+  number    = {1},
+  articleno = {24},
+  year      = {2027},
+  month     = feb,
+  doi       = {10.1145/3875376}
+}
+```
+
+## License
+
+MIT. See [LICENSE](LICENSE). The datasets and the systems compared against keep
+their own licenses.

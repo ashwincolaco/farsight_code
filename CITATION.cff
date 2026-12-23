@@ -1,0 +1,33 @@
+cff-version: 1.2.0
+message: If you use this code, please cite the paper.
+title: Farsight prototype
+type: software
+license: MIT
+repository-code: "https://github.com/ashwincolaco/farsight_code"
+url: "https://ashwincolaco.github.io/farsight/"
+authors:
+  - family-names: Colaco
+    given-names: Ashwin Gerard
+    orcid: "https://orcid.org/0000-0002-7370-2148"
+preferred-citation:
+  type: article
+  title: "Farsight: A Database-Native Framework for LLM-Backed Query Processing"
+  authors:
+    - family-names: Colaco
+      given-names: Ashwin Gerard
+      orcid: "https://orcid.org/0000-0002-7370-2148"
+    - family-names: Pandey
+      given-names: Sarvesh
+    - family-names: Chakraborty
+      given-names: Vishal
+      orcid: "https://orcid.org/0000-0002-0997-4149"
+    - family-names: Mehrotra
+      given-names: Sharad
+      orcid: "https://orcid.org/0000-0003-1667-5435"
+  journal: Proceedings of the ACM on Management of Data
+  volume: 5
+  issue: 1
+  number: "24"
+  year: 2027
+  month: 2
+  doi: 10.1145/3875376

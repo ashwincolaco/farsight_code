@@ -3,6 +3,7 @@ name = "farsight"
 version = "0.1.0"
 description = "Necessity-filter middleware over an unmodified SQL engine (Farsight)."
 requires-python = ">=3.10"
+license = { file = "LICENSE" }
 dependencies = [
     "duckdb",
     "sqlglot",
