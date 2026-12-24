@@ -3,7 +3,7 @@ message: If you use this code, please cite the paper.
 title: Farsight prototype
 type: software
 license: MIT
-repository-code: "https://github.com/ashwincolaco/farsight_eval"
+repository-code: "https://github.com/ucisharadlab/farsight_eval"
 url: "https://ashwincolaco.github.io/farsight/"
 authors:
   - family-names: Colaco
